@@ -71,6 +71,13 @@ gc_modal_t modal_defaults = {
 static std::optional<ModalSnapshot> base_saved_modal;
 
 void gc_init() {
+    // A soft reset keeps the tool in the spindle and its length offset: the
+    // cutter hasn't changed, and the offset's stored copy ($# TLO, kept in
+    // RAM) survives the reset.  Only the first call, at boot, starts with none.
+    static bool    booted        = false;
+    const uint32_t selected_tool = gc_state.selected_tool;
+    const int32_t  current_tool  = gc_state.current_tool;
+
     // Reset parser state:
 
     memset(&gc_state, 0, sizeof(parser_state_t));
@@ -80,6 +87,17 @@ void gc_init() {
     gc_state.modal.override = config->_start->_deactivateParking ? Override::Disabled : Override::ParkingMotion;
     gc_state.current_tool   = -1;
     coords[gc_state.modal.coord_select]->get(gc_state.coord_system);
+    if (booted) {
+        gc_state.selected_tool = selected_tool;
+        gc_state.current_tool  = current_tool;
+        coords[CoordIndex::TLO]->get(gc_state.tool_length_offset);
+        for (axis_t axis = X_AXIS; axis < MAX_N_AXIS; axis++) {
+            if (gc_state.tool_length_offset[axis] != 0.0f) {
+                gc_state.modal.tool_length = ToolLengthOffset::EnableDynamic;
+            }
+        }
+    }
+    booted = true;
     base_saved_modal.reset();
     flowcontrol_init();
 }
