@@ -21,6 +21,7 @@
 #include "SettingsDefinitions.h"  // gcode_echo
 #include "Machine/LimitPin.h"
 #include "Job.h"
+#include "FluidPath.h"  // sd_run_while_unmounted
 #include "Driver/restart.h"
 #include "Driver/watchdog.h"
 #include "Driver/heap.h"
@@ -476,6 +477,40 @@ static void alarm_msg(ExecAlarm alarm_code) {
     delay_ms(500);  // Force delay to ensure message clears serial write buffer.
 }
 
+// The motor power watch.  The controller can live on USB power alone with the
+// motor power off; the drivers are checked only when they are set up (at
+// startup, $Motors/Init), so a sender would never learn the power went off.
+// About once a second while the machine is still (Idle or Alarm, no job, the
+// SD card not in use), ask the drivers whether they answer.  When none does
+// any more, the power went off: say so, and set them up again, which reports
+// each one not answering (and marks them so).  When they answer again, it
+// came back: say so and set them up, as at startup; until then they keep
+// whatever they powered up with, not this machine's settings.
+static void watch_motor_power() {
+    static TickType_t next    = 0;
+    static bool       powered = true;  // as config_motors() found at startup, unless none answered
+
+    const TickType_t now = xTaskGetTickCount();
+    if (int32_t(now - next) < 0) {
+        return;
+    }
+    next = now + pdMS_TO_TICKS(1000);
+    if (!(state_is(State::Idle) || state_is(State::Alarm)) || Job::active()) {
+        return;
+    }
+    bool answers = powered;
+    if (!sd_run_while_unmounted([&answers] { answers = Axes::any_motor_answers(); }) || answers == powered) {
+        return;
+    }
+    powered = answers;
+    if (powered) {
+        log_info("Motor power is on");
+    } else {
+        log_error("Motor power is off");
+    }
+    Axes::config_motors();
+}
+
 void protocol_main_loop() {
     add_watchdog_to_task();
     start_polling();
@@ -596,6 +631,8 @@ void protocol_main_loop() {
         if (sys.abort()) {
             sys.set_abort(false);
         }
+
+        watch_motor_power();
 
         // check to see if we should disable the stepper drivers
         // If idleEndTime is 0, no disable is pending.

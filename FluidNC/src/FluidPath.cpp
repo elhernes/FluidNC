@@ -103,6 +103,15 @@ SDMountState::~SDMountState() {
     }
 }
 
+bool sd_run_while_unmounted(const std::function<void()>& fn) {
+    SDLock lock(sd_lifecycle_lock, 0);
+    if (!lock.locked() || sd_mount_users) {
+        return false;
+    }
+    fn();
+    return true;
+}
+
 const std::string FluidPath::canonPath(std::string_view filename, const Volume& defaultFs) {
     std::string ret;
     //    log_debug("fn " << filename << " fs " << defaultFs.name);

@@ -35,6 +35,10 @@ namespace MotorDrivers {
         return checkVersion(0x30, tmc5160->version());
     }
 
+    bool TMC5160Driver::answers() {
+        return tmc5160->version() == 0x30;
+    }
+
     void TMC5160Driver::set_registers(bool isHoming) {
         if (_has_errors) {
             return;

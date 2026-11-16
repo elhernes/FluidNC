@@ -142,6 +142,19 @@ namespace Machine {
         }
     }
 
+    bool Axes::any_motor_answers() {
+        for (axis_t axis = X_AXIS; axis < _numberAxis; ++axis) {
+            auto a = _axis[axis];
+            for (motor_t motor = 0; motor < Axis::MAX_MOTORS_PER_AXIS; ++motor) {
+                auto m = a->_motors[motor];
+                if (m && m->_driver && m->_driver->isReal() && m->_driver->answers()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     void Axes::config_motors() {
         for (axis_t axis = X_AXIS; axis < _numberAxis; ++axis) {
             _axis[axis]->config_motors();

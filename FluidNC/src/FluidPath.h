@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <string_view>
 #include <memory>
+#include <functional>
 #include "Driver/localfs.h"
 
 namespace stdfs = std::filesystem;
@@ -20,6 +21,13 @@ public:
     SDMountState();
     ~SDMountState();
 };
+
+// Runs fn while the SD card is not mounted, holding off any mount until fn
+// returns.  The Trinamic SPI drivers share the card's bus with no lock of
+// their own (esp32/tmc_spi.cpp), so a driver read outside a motion command
+// must not overlap card traffic.  False, and fn not run, when the card is in
+// use or its lock is busy.
+bool sd_run_while_unmounted(const std::function<void()>& fn);
 
 class FluidPath : public stdfs::path {
 private:

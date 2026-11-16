@@ -79,6 +79,9 @@ namespace Machine {
         static void set_disable(axis_t axis, bool disable, bool manual_override);
         static void set_disable(bool disable, bool manual_override);
         static void config_motors();
+        // True when any motor driver answers (MotorDriver::answers()); none
+        // answering means the motor power is off.
+        static bool any_motor_answers();
 
         static std::string maskToNames(AxisMask mask);
 

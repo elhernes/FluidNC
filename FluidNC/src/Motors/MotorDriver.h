@@ -102,6 +102,12 @@ namespace MotorDrivers {
         // TODO Architecture: Should this be private?
         virtual bool test();
 
+        // Whether the driver answers on its bus right now, quietly (no
+        // messages), for the motor power watch: a Trinamic SPI driver whose
+        // motor power is off reads back nothing.  Drivers with nothing to ask
+        // say true.
+        virtual bool answers() { return true; }
+
         // Name is required for the configuration factory to work.
         const char* name() { return _name; }
 

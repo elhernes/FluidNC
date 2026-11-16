@@ -20,6 +20,7 @@ namespace MotorDrivers {
         void init() override;
         void set_disable(bool disable);
         void config_motor() override;
+        bool answers() override;
         void debug_message() override;
         void validate() override { StandardStepper::validate(); }
 
