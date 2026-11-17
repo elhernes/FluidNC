@@ -509,6 +509,11 @@ static void watch_motor_power() {
         log_error("Motor power is off");
     }
     Axes::config_motors();
+    if (!powered) {
+        // Unpowered motors hold nothing: the position is lost until homed.
+        Homing::set_all_axes_unhomed();
+        send_alarm(ExecAlarm::Unhomed);
+    }
 }
 
 void protocol_main_loop() {
