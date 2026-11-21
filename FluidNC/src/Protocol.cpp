@@ -1595,9 +1595,9 @@ void protocol_init() {
     cmd_queue     = xQueueCreate(CMD_QUEUE_DEPTH, sizeof(LineItem));
 }
 
-void IRAM_ATTR protocol_send_event_from_ISR(const Event* evt, void* arg) {
+bool IRAM_ATTR protocol_send_event_from_ISR(const Event* evt, void* arg) {
     EventItem item { evt, arg };
-    xQueueSendFromISR(event_queue, &item, NULL);
+    return xQueueSendFromISR(event_queue, &item, NULL) == pdTRUE;
 }
 void protocol_send_event(const Event* evt, void* arg) {
     EventItem item { evt, arg };

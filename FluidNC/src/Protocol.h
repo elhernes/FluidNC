@@ -118,7 +118,9 @@ inline void protocol_send_event(const Event* evt, uint32_t arg) {
     protocol_send_event(evt, reinterpret_cast<void*>(arg));
 }
 
-void protocol_send_event_from_ISR(const Event* evt, void* arg = 0);
+// False when the event queue is full and the event was dropped: a caller
+// that tracks what it has sent (the GPIO poll) must not count it as sent.
+bool protocol_send_event_from_ISR(const Event* evt, void* arg = 0);
 
 void drain_messages();
 

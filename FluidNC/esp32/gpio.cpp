@@ -147,16 +147,20 @@ static void gpio_send_event(int32_t gpio_num, bool active) {
     auto    end_ticks  = gpio_next_event_ticks[gpio_num];
     int32_t this_ticks = int32_t(xTaskGetTickCount());
     if (end_ticks == 0 || ((this_ticks - end_ticks) > 0)) {
+        auto arg = gpioArgs[gpio_num];
+        // A full event queue drops the event (a noisy input during a hard
+        // limit fills it: each limit event takes alarm_msg's 500 ms).  Count
+        // the state as sent only once it is queued, so the next poll tries
+        // again; otherwise a dropped release leaves the pin "active" until
+        // it physically changes, and homing then backs off forever.
+        if (arg && !protocol_send_event_from_ISR(active ? &pinActiveEvent : &pinInactiveEvent, arg)) {
+            return;
+        }
         end_ticks = this_ticks + gpio_deltat_ticks[gpio_num];
         if (end_ticks == 0) {
             end_ticks = 1;
         }
         gpio_next_event_ticks[gpio_num] = end_ticks;
-
-        auto arg = gpioArgs[gpio_num];
-        if (arg) {
-            protocol_send_event_from_ISR(active ? &pinActiveEvent : &pinInactiveEvent, arg);
-        }
         gpios_update(gpios_current, gpio_num, active);
     }
 }
