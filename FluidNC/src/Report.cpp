@@ -190,7 +190,11 @@ void report_probe_parameters(Channel& channel) {
     float print_position[MAX_N_AXIS];
     steps_to_mpos(print_position, probe_steps);
 
-    log_stream(channel, "[PRB:" << report_util_axis_values(print_position) << ":" << probe_succeeded);
+    // After the flag: the inputs that were on when the position was taken
+    // (P, T, PT; empty on a miss).
+    log_stream(channel,
+               "[PRB:" << report_util_axis_values(print_position) << ":" << probe_succeeded << ":"
+                       << config->_probe->trip_inputs_string());
 }
 
 // Prints NGC parameters (coordinate offsets, probing)

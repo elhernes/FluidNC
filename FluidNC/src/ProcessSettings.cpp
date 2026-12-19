@@ -735,6 +735,35 @@ static Error motors_init(const char* value, AuthenticationLevel auth_level, Chan
     return Error::Ok;
 }
 
+// $Probe/Next=Probe|Toolsetter|Both: the input the next probe move watches.
+// Used by that move only; reset and alarm clear it. No value reports it.
+static bool notIdle() {
+    return !state_is(State::Idle);
+}
+static Error probe_next(const char* value, AuthenticationLevel auth_level, Channel& out) {
+    auto probe = config->_probe;
+    if (!value || !*value) {
+        log_stream(out, "$Probe/Next=" << Probe::inputName(probe->armed()));
+        return Error::Ok;
+    }
+    ProbeInput input;
+    if (string_util::equal_ignore_case(value, "Probe")) {
+        input = ProbeInput::Probe;
+    } else if (string_util::equal_ignore_case(value, "Toolsetter")) {
+        input = ProbeInput::Toolsetter;
+    } else if (string_util::equal_ignore_case(value, "Both")) {
+        input = ProbeInput::Both;
+    } else {
+        log_error("$Probe/Next takes Probe, Toolsetter or Both");
+        return Error::InvalidValue;
+    }
+    if (!probe->arm(input)) {
+        log_error(Probe::inputName(input) << " input is not configured");
+        return Error::InvalidValue;
+    }
+    return Error::Ok;
+}
+
 static Error macros_run(const char* value, AuthenticationLevel auth_level, Channel& out) {
     if (value && *value) {
         size_t macro_num = (*value) - '0';
@@ -1104,6 +1133,7 @@ void make_user_commands() {
     new UserCommand("MI", "Motors/Init", motors_init, notIdleOrAlarm);
 
     new UserCommand("RM", "Macros/Run", macros_run, nullptr);
+    new UserCommand("PN", "Probe/Next", probe_next, notIdle);
     new ReportCommand("PL", "Parameters/List", list_parameters, nullptr);
 
     new UserCommand("H", "Home", home_all, allowConfigStates);

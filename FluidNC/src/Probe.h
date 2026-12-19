@@ -9,9 +9,23 @@
 
 #include <cstdint>
 
+// Which input a probe move watches. Both (the default) is stock behaviour;
+// $Probe/Next picks one for the next probe move only.
+enum class ProbeInput : uint8_t { Both, Probe, Toolsetter };
+
 class Probe : public Configuration::Configurable {
     // Inverts the probe pin state depending on user settings and probing cycle mode.
     bool _away = false;
+
+    // Set by $Probe/Next, taken by the next probe cycle, cleared by reset and alarm.
+    ProbeInput _armed = ProbeInput::Both;
+    // What get_state() reads: _armed during a probe cycle, Both at every other
+    // time, so jogs, probe_hard_limit and atc_manual's setter touch never see a
+    // selection.
+    ProbeInput _active = ProbeInput::Both;
+    // The inputs that were on when the probe position was taken: bit 0 the
+    // probe, bit 1 the toolsetter. Cleared when a cycle begins.
+    uint8_t _tripInputs = 0;
 
     class ProbeEventPin : public EventPin {
     public:
@@ -51,6 +65,21 @@ public:
 
     // Returns true if the probe pin is tripped, depending on the direction (away or not)
     bool tripped();
+
+    // $Probe/Next: false if that input isn't configured.
+    bool arm(ProbeInput input);
+    void disarm() { _armed = ProbeInput::Both; }
+    ProbeInput armed() const { return _armed; }
+    static const char* inputName(ProbeInput input);
+
+    // Called by mc_probe_cycle around every probe cycle, on every return path.
+    void begin_cycle();
+    void end_cycle() { _active = ProbeInput::Both; }
+
+    // Called with the probe position: which inputs were on.
+    void latch_inputs();
+    // "", "P", "T" or "PT", for the [PRB:] report.
+    const char* trip_inputs_string() const;
 
     ProbeEventPin& probePin() { return _probePin; }
     ProbeEventPin& toolsetterPin() { return _toolsetterPin; }

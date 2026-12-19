@@ -85,6 +85,9 @@ static SpindleStop spindle_stop_ovr;
 
 void protocol_reset() {
     probing                = false;
+    if (config && config->_probe) {
+        config->_probe->disarm();  // a $Probe/Next not yet used
+    }
     soft_limit             = false;
     rtSafetyDoor           = false;
     spindle_stop_ovr.value = 0;
@@ -798,6 +801,7 @@ static void protocol_do_start() {
 
 static void protocol_do_alarm(void* alarmVoid) {
     lastAlarm = (ExecAlarm)((int)(intptr_t)alarmVoid);
+    config->_probe->disarm();  // a $Probe/Next not yet used
     if (spindle->_off_on_alarm) {
         spindle->stop();
     }

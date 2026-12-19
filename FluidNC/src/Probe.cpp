@@ -21,8 +21,52 @@ void Probe::set_direction(bool away) {
 }
 
 // Returns the probe pin state. Triggered = true. Called by gcode parser.
+// During a probe cycle armed by $Probe/Next, only the chosen input counts.
 bool Probe::get_state() {
-    return _probePin.get() || _toolsetterPin.get();
+    switch (_active) {
+        case ProbeInput::Probe:
+            return _probePin.get();
+        case ProbeInput::Toolsetter:
+            return _toolsetterPin.get();
+        case ProbeInput::Both:
+        default:
+            return _probePin.get() || _toolsetterPin.get();
+    }
+}
+
+bool Probe::arm(ProbeInput input) {
+    if ((input == ProbeInput::Probe && !_probePin.defined()) || (input == ProbeInput::Toolsetter && !_toolsetterPin.defined())) {
+        return false;
+    }
+    _armed = input;
+    return true;
+}
+
+const char* Probe::inputName(ProbeInput input) {
+    switch (input) {
+        case ProbeInput::Probe:
+            return "Probe";
+        case ProbeInput::Toolsetter:
+            return "Toolsetter";
+        case ProbeInput::Both:
+        default:
+            return "Both";
+    }
+}
+
+void Probe::begin_cycle() {
+    _active     = _armed;
+    _armed      = ProbeInput::Both;
+    _tripInputs = 0;
+}
+
+void Probe::latch_inputs() {
+    _tripInputs = (_probePin.get() ? 1 : 0) | (_toolsetterPin.get() ? 2 : 0);
+}
+
+const char* Probe::trip_inputs_string() const {
+    static const char* const names[] = { "", "P", "T", "PT" };
+    return names[_tripInputs & 3];
 }
 
 // Returns true if the probe pin is tripped, accounting for the direction (away or not).
@@ -80,6 +124,7 @@ void protocol_do_probe(void* arg) {
     if (p->tripped() && probing) {
         probing = false;
         get_steps(probe_steps);
+        p->latch_inputs();
         if (p->_hard_stop) {
             Stepper::reset();
             plan_reset();

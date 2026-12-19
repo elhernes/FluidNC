@@ -336,6 +336,12 @@ GCUpdatePos mc_probe_cycle(float* target, plan_line_data_t* pl_data, bool away, 
         log_error("Probe pin is not configured");
         return GCUpdatePos::None;
     }
+    // Take $Probe/Next's input for this cycle, and go back to both inputs on
+    // every way out of it.
+    struct ProbeCycleScope {
+        ProbeCycleScope() { config->_probe->begin_cycle(); }
+        ~ProbeCycleScope() { config->_probe->end_cycle(); }
+    } probeCycleScope;
     // TODO: Need to update this cycle so it obeys a non-auto cycle start.
     if (state_is(State::CheckMode)) {
         return config->_probe->_check_mode_start ? GCUpdatePos::None : GCUpdatePos::Target;
